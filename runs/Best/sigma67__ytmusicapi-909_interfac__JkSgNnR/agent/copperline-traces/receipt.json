@@ -1,0 +1,26 @@
+{
+  "schema": "copperline-receipt-v1",
+  "taskId": "testbed",
+  "sessionId": "01a26b26-93f5-7abb-aba2-10b9cca23554",
+  "engineId": "heuristic-v1",
+  "policyVersion": "1.0.0",
+  "routingEnabled": true,
+  "calls": 7,
+  "switches": 1,
+  "modelMix": {
+    "google/gemini-3-flash-preview": 2,
+    "openrouter/nvidia/nemotron-3.5-super-vl:free": 5
+  },
+  "tokens": {
+    "uncachedInput": 21450,
+    "cacheRead": 17344,
+    "cacheWrite": 0,
+    "output": 1186
+  },
+  "cacheHitRate": 0.4471,
+  "actualSpendUsd": 0,
+  "referenceCostUsd": 0.006544,
+  "estimatedPinnedConfigACostUsd": 0.016451,
+  "estimatedConfigASavingsNote": "Estimated from observed tokens at Config A published rates (label: estimate).",
+  "outcome": "agent_end"
+}

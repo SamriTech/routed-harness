@@ -1,0 +1,4 @@
+[copperline-router] loaded policy=v1.0.0 engine=llm-advisor-v1 mode=routed traceDir=C:\Users\hp\Desktop\personal\TPR\trp2-week1-routed-harness\traces
+[route] call=0 model=google/gemini-3.5-flash effort=low rule=engine_advice:initial_task_planning_turn engine=llm-advisor-v1(fallback)(strong:0.72) stay=$0.00759 switch=$0.00759 warm=false prefix~1479
+[route] call=1 model=google/gemini-3.5-flash effort=low rule=latency_target_effort_clamp engine=llm-advisor-v1(fallback)(strong:0.65) stay=$0.00441 switch=$0.00441 warm=true prefix~1573
+[route-receipt] calls=2 switches=0 hitRate=0.0% actual=$0.0000 ref=$0.00452 estPinnedA=$0.00452

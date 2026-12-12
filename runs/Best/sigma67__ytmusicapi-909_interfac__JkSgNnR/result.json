@@ -1,0 +1,152 @@
+{
+    "schema_version": 1,
+    "id": "6dccb3d4-0fb2-4b2f-9c1c-71772398a91f",
+    "task_name": "swe-rebench/sigma67__ytmusicapi-909_interface",
+    "trial_name": "sigma67__ytmusicapi-909_interfac__JkSgNnR",
+    "trial_uri": "file:///C:/Users/hp/Desktop/personal/TPR/trp2-week1-routed-harness/runs/Best/sigma67__ytmusicapi-909_interfac__JkSgNnR",
+    "task_id": {
+        "path": ".tmp-test\\heldout-dataset\\sigma67__ytmusicapi-909_interface"
+    },
+    "source": "heldout-dataset",
+    "task_checksum": "30375d64af3679e013b1a8aa5e2862d695bb9db11168fa223ba85e745ee5c5ae",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": ".tmp-test\\heldout-dataset\\sigma67__ytmusicapi-909_interface",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": "heldout-dataset"
+        },
+        "trial_name": "sigma67__ytmusicapi-909_interfac__JkSgNnR",
+        "trials_dir": "runs\\Best",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "pi",
+            "import_path": null,
+            "model_name": "copperline-router/auto",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "0.74.2",
+                "max_turns": 6
+            },
+            "env": {
+                "GEMINI_API_KEY": "${GEMINI_API_KEY}",
+                "GEMINI_API_KEY_2": "${GEMINI_API_KEY_2}",
+                "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
+                "COPPERLINE_ENGINE": "heuristic-v1",
+                "COPPERLINE_ROUTING": "on"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": [
+                {
+                    "type": "bind",
+                    "source": "C:/Users/hp/Desktop/personal/TPR/trp2-week1-routed-harness/plugin",
+                    "target": "/root/.pi/agent/extensions/pi-copperline-router",
+                    "read_only": true
+                }
+            ],
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "613a5194-2083-471c-9b14-ff99ff581ccd",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "pi",
+        "version": "0.74.2",
+        "model_info": {
+            "name": "copperline-router/auto",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 38794,
+        "n_cache_tokens": 17344,
+        "n_output_tokens": 1186,
+        "cost_usd": 0.00654552,
+        "model_usage": {
+            "copperline-router/auto": {
+                "n_input_tokens": 38794,
+                "n_cache_tokens": 17344,
+                "n_output_tokens": 1186,
+                "cost_usd": 0.006545519999999999
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-12T16:44:25.389665Z",
+    "finished_at": "2026-12-12T16:47:27.109898Z",
+    "environment_setup": {
+        "started_at": "2026-12-12T16:44:25.463530Z",
+        "finished_at": "2026-12-12T16:44:57.496161Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-12T16:44:57.496260Z",
+        "finished_at": "2026-12-12T16:46:56.852208Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-12T16:46:56.852660Z",
+        "finished_at": "2026-12-12T16:47:16.411562Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-12T16:47:18.051136Z",
+        "finished_at": "2026-12-12T16:47:22.994612Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

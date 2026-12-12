@@ -1,0 +1,3 @@
+[TEST] turn_start index=0 current=google/gemini-3.5-flash
+[TEST] turn_start index=1 current=google/gemini-3.5-flash
+[TEST] pi.setModel called at turn_index=1 -> returned=true, ctx.model now=openrouter/nvidia/nemotron-3-ultra-550b-a55b:free

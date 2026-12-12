@@ -1,0 +1,25 @@
+{
+  "schema": "copperline-receipt-v1",
+  "taskId": "local-smoke-llm",
+  "sessionId": "01a26ac5-1577-7480-be7b-9772562cce22",
+  "engineId": "llm-advisor-v1",
+  "policyVersion": "1.0.0",
+  "routingEnabled": true,
+  "calls": 2,
+  "switches": 0,
+  "modelMix": {
+    "google/gemini-3.5-flash": 2
+  },
+  "tokens": {
+    "uncachedInput": 2898,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "output": 19
+  },
+  "cacheHitRate": 0,
+  "actualSpendUsd": 0,
+  "referenceCostUsd": 0.004518,
+  "estimatedPinnedConfigACostUsd": 0.004518,
+  "estimatedConfigASavingsNote": "Estimated from observed tokens at Config A published rates (label: estimate).",
+  "outcome": "agent_end"
+}

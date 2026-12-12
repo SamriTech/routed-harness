@@ -15,7 +15,6 @@ while IFS= read -r task_id || [ -n "$task_id" ]; do
   [ -z "$task_id" ] && continue
   slug="${task_id#*/}"
   if [ ! -d "$DATASET_DIR/$slug" ]; then
-    echo "Downloading $task_id..."
     (cd "$DATASET_DIR" && harbor download "$task_id")
   fi
 done < "$TASK_FILE"
@@ -24,10 +23,10 @@ rm -rf "runs/$CONFIG"
 
 case "$CONFIG" in
   A)
-    harbor run       -p "$DATASET_DIR"       --job-name "A"       --jobs-dir runs       --n-concurrent 2       --agent pi       --model "google/gemini-3-flash-preview"       --skip-credential-checks       --ak "version=0.74.2"       --ak "max_turns=6"       --ae "GEMINI_API_KEY=${GEMINI_API_KEY_2:-$GEMINI_API_KEY}"
+    harbor run       -p "$DATASET_DIR"       --job-name "A"       --jobs-dir runs       --n-concurrent 3       --agent pi       --model "google/gemini-3-flash-preview"       --skip-credential-checks       --ak "version=0.74.2"       --ak "max_turns=6"       --ae "GEMINI_API_KEY=${GEMINI_API_KEY_2:-$GEMINI_API_KEY}"
     ;;
   B)
-    harbor run       -p "$DATASET_DIR"       --job-name "B"       --jobs-dir runs       --n-concurrent 2       --agent pi       --model "openrouter/nvidia/nemotron-3.5-super-vl:free"       --skip-credential-checks       --ak "version=0.74.2"       --ak "max_turns=6"       --ae "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"
+    harbor run       -p "$DATASET_DIR"       --job-name "B"       --jobs-dir runs       --n-concurrent 3       --agent pi       --model "openrouter/nvidia/nemotron-3.5-super-vl:free"       --skip-credential-checks       --ak "version=0.74.2"       --ak "max_turns=6"       --ae "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"
     ;;
   Best)
     PLUGIN_HOST_PATH="$(cygpath -m "$(pwd)/plugin" 2>/dev/null || echo "$(pwd)/plugin")"

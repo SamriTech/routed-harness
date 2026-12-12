@@ -8,8 +8,8 @@
 ### Does `pi.setModel()` Take Effect on the Next LLM Call Mid-Run? (Tested & Observed)
 **No — not inside an active `agentLoop` run in Pi `0.74.2`.**  
 We tested this directly in multi-turn `--print --mode json` runs:
-1. Calling `await pi.setModel(nemotron)` inside `turn_start` (`turnIndex=1`) returned `true` and updated `ctx.model`, yet Call 2 (`msg 4`) still executed on `google/gemini-3-flash-preview` (`.tmp-test/stderr.log`, `.tmp-test/messages.jsonl`).
-2. Calling `await pi.setModel(nemotron)` inside `turn_end` (`turnIndex=0`, before Turn 1 started) also updated `ctx.model` (`turn_end` index 1 reported `nemotron`), yet Call 2 (`msg 4`) **still** executed on `google/gemini-3-flash-preview` (`.tmp-test/stderr2.log`, `.tmp-test/messages2.jsonl`).
+1. Calling `await pi.setModel(nemotron)` inside `turn_start` (`turnIndex=1`) returned `true` and updated `ctx.model`, yet Call 2 (`msg 4`) still executed on `google/gemini-3-flash-preview` (`traces/evidence/stderr.log`, `traces/evidence/messages.jsonl`).
+2. Calling `await pi.setModel(nemotron)` inside `turn_end` (`turnIndex=0`, before Turn 1 started) also updated `ctx.model` (`turn_end` index 1 reported `nemotron`), yet Call 2 (`msg 4`) **still** executed on `google/gemini-3-flash-preview` (`traces/evidence/stderr2.log`, `traces/evidence/messages2.jsonl`).
 3. **Root cause in Pi `0.74.2` source:** `@earendil-works/pi-agent-core`'s `agent.js` snapshots `this._state.model` once per `prompt()` unless `prepareNextTurn` is supplied, and `dist/core/agent-session.js` constructs `Agent` without `prepareNextTurn`. Thus `pi.setModel()` only takes effect on the *next* user `prompt()` (or a fresh child process).
 4. **Design consequence:** To achieve **true per-LLM-call routing** within a single Harbor `--print` run without modifying Pi's source code, our plugin uses Pi's official **`pi.registerProvider("copperline-router", { streamSimple })`** API (`plugin/index.ts`), routing every outgoing call immediately before `pi-ai`'s `streamSimple()` executes.
 
