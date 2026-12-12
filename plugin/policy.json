@@ -1,0 +1,87 @@
+{
+  "version": "1.0.0",
+  "owner": "Copperline Developer Tooling",
+  "defaultMode": "routed",
+  "baselinePinModel": "google/gemini-3-flash-preview",
+  "allowedModels": {
+    "strong": {
+      "provider": "google",
+      "id": "gemini-3-flash-preview",
+      "api": "google-generative-ai",
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
+      "contextWindow": 1048576,
+      "maxTokens": 65536,
+      "cacheTtlSeconds": 300,
+      "pricingPerMillion": {
+        "input": 0.5,
+        "output": 3.0,
+        "cacheRead": 0.125,
+        "cacheWrite": 0.5
+      },
+      "actualSpendPerMillion": {
+        "input": 0.0,
+        "output": 0.0,
+        "cacheRead": 0.0,
+        "cacheWrite": 0.0
+      }
+    },
+    "cheap": {
+      "provider": "openrouter",
+      "id": "nvidia/nemotron-3.5-super-vl:free",
+      "api": "openai-completions",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "contextWindow": 131072,
+      "maxTokens": 16384,
+      "cacheTtlSeconds": 300,
+      "pricingPerMillion": {
+        "input": 0.15,
+        "output": 0.47,
+        "cacheRead": 0.0375,
+        "cacheWrite": 0.15
+      },
+      "actualSpendPerMillion": {
+        "input": 0.0,
+        "output": 0.0,
+        "cacheRead": 0.0,
+        "cacheWrite": 0.0
+      }
+    }
+  },
+  "limits": {
+    "taskCostCeilingUsd": 0.5,
+    "latencyTargetMs": 8000
+  },
+  "sensitivePathFloors": [
+    {
+      "prefix": "payments/",
+      "minTier": "strong"
+    },
+    {
+      "prefix": "auth/",
+      "minTier": "strong"
+    },
+    {
+      "prefix": "billing/",
+      "minTier": "strong"
+    },
+    {
+      "prefix": "security/",
+      "minTier": "strong"
+    }
+  ],
+  "stepUpRules": {
+    "onFailedToolOrTest": true,
+    "repeatedFileEditThreshold": 2,
+    "stalledTurnsThreshold": 3,
+    "effortOnStepUp": "medium"
+  },
+  "stepDownRules": {
+    "consecutiveCleanTurnsRequired": 2,
+    "effortOnStepDown": "low"
+  },
+  "noSwitchRules": {
+    "cooldownTurns": 2,
+    "breakEvenHorizonTurns": 3,
+    "minSavingsRatio": 1.05
+  }
+}
