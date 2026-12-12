@@ -8,3 +8,5 @@
 6. **Sub-task invocation depends on model choice:** The `delegate_subtask` tool is registered and tested locally; whether the parent model invokes it on held-out tasks is left to the model (reported explicitly from `traces/`).
 7. **Timing of `PREDICTIONS.md` commit:** `PREDICTIONS.md` was committed at the start of the Final codebase phase (`7b92220`) prior to running `A`/`B`/`Best`, rather than at Wednesday's Interim deadline (which used Sim Hours portal submission without a GitHub submission).
 8. **Small held-out sample size (`n = 5`):** Five tasks per configuration is too small to establish statistical significance on small accuracy differences.
+
+9. **Baseline (A/B) per-call latency measurement:** `Best` records exact per-call API duration (`latencyMs`) inside `streamSimple`, whereas stock Pi `--mode json` (`A` and `B`) only attaches creation timestamps to `message` objects (not response-completion timestamps), making baseline `A`/`B` median call latency approximate.
