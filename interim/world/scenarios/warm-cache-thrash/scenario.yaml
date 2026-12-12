@@ -1,0 +1,238 @@
+# Incident 1: warm-cache-thrash (inside plugin, world v2)
+id: warm-cache-thrash
+version: "1.0.0"
+world: {id: software/copperline-pi-router, version: "1.0.0"}
+title: High Cheap-Model Share, Runaway Session Spend
+clock_origin: "2026-12-08T12:00:00Z"
+brief:
+  template: alert-page
+  template_version: "1.0.0"
+  fields:
+    on_call_for: Copperline's Pi coding-agent routing & FinOps platform
+    now: "15:00"
+    deadline: "16:30"
+    nothing_paged: false
+    goal: Find why payments/ sessions are blowing past the $2.00 cost ceiling, contain the spend, and restore healthy routing.
+    alert: "FinOps Session Spend Ceiling Exceeded (> $2.00/session in payments/)"
+    threshold: "$2.00 per session (policy.yaml v1.0 ceiling)"
+    channel: finops-alerts
+    when: "15:00"
+    impact: "Long payments/ debugging sessions are hitting $6.40+ even though cheap-model share is 46%."
+    ask: "Investigate why session spend is multiplying, contain the bleed, and fix the routing behaviour."
+duration_virtual_ms: 18000000
+seed_policy: {fixed: 4102}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 10800000}, effect: {type: solver.page, params: {}}}
+  - {id: b-followup, at: {t_virtual_ms: 12600000}, effect: {type: inbox.notify, params: {evidence_id: ev-finops-followup}}}
+
+personas:
+  - id: priya
+    role: finops-lead
+    display_name: Priya · FinOps & Platform (#finops-alerts)
+    tone: Data-driven, watching the daily Anthropic bill climb. Short, factual answers.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "Average session cost in payments/ jumped from $1.45 to $6.42 after 13:15, even though cheap-model share rose to 46%."}
+      - {id: f-102, text: "Anthropic billing shows repeated 1.25x cache-write charges on the same session prefixes instead of 0.1x cache-read hits."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [cost, spend, ceiling, cheap, share, payments]}
+      - {fact_id: f-102, when_asked_about: [cache, billing, anthropic, write, read, surcharge]}
+    fallback_reply: "Check the FinOps usage meter and gateway billing headers; I only see the spend totals."
+    suggested_questions:
+      - {text: "How did cheap-model share and session cost change?", about: [cost, share]}
+      - {text: "What does Anthropic billing show for cache reads vs writes?", about: [cache, billing]}
+    card:
+      background: FinOps & Platform lead at Copperline in Toronto. Owns #finops-alerts, finops-usage-meter, and provider billing.
+      responsibilities: [LLM provider spend tracking, $2.00 session ceiling alerts, Anthropic and OpenAI billing]
+      saw:
+        - {at: "14:00", what: "Noticed a brief 12-minute OpenAI latency blip from 13:45 to 13:57; it recovered on its own."}
+        - {at: "15:00", what: "FinOps alert fired in #finops-alerts: payments/ Pi sessions are hitting $6.40+ despite 46% cheap-model share."}
+      knows:
+        - Anthropic's 5-min ephemeral cache charges 1.25x on writes and 0.1x/0.05x on reads.
+        - The OpenAI cheap model is >=3x cheaper per token than Anthropic Frontier.
+      normal:
+        - A healthy long payments/ session stays warm on Anthropic cache reads and finishes under $1.80.
+      relationships:
+        - {person: devon, note: "Developer Tooling on-call who owns pi-copperline-router and hosted-router-flags"}
+        - {person: camille, note: "Payments Core engineer running Pi on payments/"}
+
+  - id: devon
+    role: tooling-engineer
+    display_name: Devon · Developer Tooling (#tooling-oncall)
+    tone: Careful, owns the plugin code. Answers directly once you show him trace or flag evidence.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "We shipped heuristic-v1 v1.4.2 at 13:15 to tune step-down latency targets in pi-copperline-router."}
+      - id: f-202
+        text: >-
+          The v1.4.2 switch-cost estimator in heuristic-v1 dropped the 1.25x Anthropic cache-write
+          surcharge and stopped tracking the 5-min warm TTL (hosted-router-flags kept serving stale
+          rollout state). Whenever a turn switches to OpenAI and back to Anthropic, the prefix cools
+          and re-pays the 1.25x cache write.
+        requires_evidence_ids: [ev-flag-log, ev-decisions-jsonl]
+      - {id: f-203, text: "Running /route off (kill_switch on hosted-router-flags) stops cheap-tier oscillation immediately; setting rollout to 0 bp clears the bad heuristic-v1 ramp."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [deploy, release, ship, shipped, heuristic]}
+      - {fact_id: f-202, when_asked_about: [oscillation, thrash, switch, ttl, estimator, cache-write]}
+      - {fact_id: f-203, when_asked_about: [contain, rollback, gate, route, "off", fix]}
+    fallback_reply: "Show me what traces/decisions.jsonl or hosted-router-flags says before we touch production."
+    suggested_questions:
+      - {text: "Did anything ship to pi-copperline-router today?", about: [shipped, heuristic]}
+      - {text: "Why is heuristic-v1 oscillating between Frontier and Cheap?", about: [oscillation, estimator]}
+      - {text: "How do we contain and fix this safely?", about: [contain, rollback]}
+    card:
+      background: Senior engineer on Developer Tooling (#tooling-oncall). Built @earendil-works/pi-coding-agent integration and pi-copperline-router.
+      responsibilities: [pi-copperline-router plugin, heuristic-v1 and hosted-router-v1 engines, /route commands]
+      saw:
+        - {at: "13:15", what: "Deployed pi-copperline-router heuristic-v1 v1.4.2 through ci-deploy-controller."}
+      knows:
+        - Tightening step-down thresholds makes the router flip to Cheap even sooner and worsens prefix thrashing.
+        - /route off engages the kill switch on hosted-router-flags while keeping Frontier sessions working.
+      normal:
+        - On a normal afternoon the 5-min Anthropic TTL keeps long payments/ sessions pinned to Frontier.
+      relationships:
+        - {person: priya, note: "FinOps lead who watches #finops-alerts and provider billing"}
+        - {person: camille, note: "Payments Core engineer who reported the /route status output"}
+
+  - id: camille
+    role: payments-engineer
+    display_name: Camille · Payments Core (#payments-eng)
+    tone: Pragmatic backend engineer mid-debug in payments/.
+    knowledge_scope: [f-301]
+    facts:
+      - {id: f-301, text: "My /route output in payments/ kept flipping between claude-sonnet-4-5 and gpt-4.1-mini every two or three turns, even though I never left payments/."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [route, output, payments, session, debug]}
+    fallback_reply: "I am just trying to finish debugging settlement retries in payments/ without hitting the $2.00 cap."
+    suggested_questions:
+      - {text: "What did /route show in your payments/ session?", about: [route, payments]}
+    card:
+      background: Staff payments engineer in Payments Core (#payments-eng) working on settlement services in payments/.
+      responsibilities: ["payments/ settlement services", "reporting Pi coding-agent regressions to #tooling-oncall"]
+      saw:
+        - {at: "14:30", what: "Saw /route alternate Frontier and Cheap on consecutive turns during a 45-minute payments/ debug session."}
+      knows:
+        - Our OpenAI latency blip at 13:45 ended before my 14:30 session even started.
+      normal:
+        - A long payments/ debug session stays on Frontier warm cache and never flips to Cheap mid-stream.
+      relationships:
+        - {person: devon, note: "owns pi-copperline-router"}
+        - {person: priya, note: "tracks session spend in #finops-alerts"}
+
+evidence:
+  - id: ev-finops-dashboard
+    component_id: finops-dashboard
+    kind: dashboard
+    title: "FinOps Dashboard: Session Spend vs Cheap-Model Share"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: dashboard.metric_by_hour, params: {component_id: finops-dashboard, from_hour: 12, to_hour: 16}}
+
+  - id: ev-flag-log
+    component_id: hosted-router-flags
+    kind: log
+    title: "hosted-router-flags Rollout & Cache Log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: hosted-router-flags, source: flag_log}}
+
+  - id: ev-flag-served
+    component_id: hosted-router-flags
+    kind: metric
+    title: "hosted-router-flags Served vs Configured Rollout"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: hosted-router-flags, source: served_rollout}}
+
+  - id: ev-decisions-jsonl
+    component_id: decision-traces
+    kind: log
+    title: "traces/decisions.jsonl (payments/ session sample)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        note: "Sample from traces/decisions.jsonl and /route output on payments/ debug session (14:25-14:40)"
+        lines:
+          - '{"ts":"14:25:04Z","repo":"payments/","engine":"heuristic-v1","tier":"frontier","cache":"write_1.25x","est_switch_cost_cents":0,"actual_cents":68}'
+          - '{"ts":"14:28:11Z","repo":"payments/","engine":"heuristic-v1","tier":"cheap","cache":"miss","est_switch_cost_cents":0,"actual_cents":9}'
+          - '{"ts":"14:31:49Z","repo":"payments/","engine":"heuristic-v1","tier":"frontier","cache":"write_1.25x","est_switch_cost_cents":0,"actual_cents":71}'
+          - '{"ts":"14:34:02Z","repo":"payments/","engine":"heuristic-v1","tier":"cheap","cache":"miss","est_switch_cost_cents":0,"actual_cents":11}'
+          - '{"ts":"14:37:55Z","repo":"payments/","engine":"heuristic-v1","tier":"frontier","cache":"write_1.25x","est_switch_cost_cents":0,"actual_cents":74}'
+
+  - id: ev-gateway-logs
+    component_id: llm-gateway
+    kind: log
+    title: "Gateway Token & Cache-Write Billing Headers"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        note: "Anthropic vs OpenAI gateway billing breakdown per turn (14:25-14:40)"
+        cols: [turn, provider, cache_status, write_multiplier, turn_cost_cents]
+        rows:
+          - ["14:25", "anthropic-api", "ephemeral_write", "1.25x", "68"]
+          - ["14:28", "openai-api", "prefix_miss", "1.00x", "9"]
+          - ["14:31", "anthropic-api", "ephemeral_write_ttl_expired", "1.25x", "71"]
+          - ["14:34", "openai-api", "prefix_miss", "1.00x", "11"]
+          - ["14:37", "anthropic-api", "ephemeral_write_ttl_expired", "1.25x", "74"]
+
+  - id: ev-openai-latency-blip
+    component_id: openai-api
+    kind: metric
+    title: "OpenAI API Latency & Rate-Limit Window (13:45-13:57)"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: openai-api, source: provider_log}}
+
+  - id: ev-finops-followup
+    component_id: pi-agent-cli
+    kind: message
+    title: "Follow-up from #finops-alerts"
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: "Priya (#finops-alerts)"
+        text: "Another payments/ session just crossed $6.80. Have we contained the tier oscillation yet?"
+
+actions:
+  - id: route-off-kill-switch
+    component_id: hosted-router-flags
+    title: "Engage /route off kill switch"
+    description: "Trips the kill switch on hosted-router-flags to halt cheap-tier oscillation immediately."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: hosted-router-flags, action: kill_switch, params: {}}}
+
+  - id: router-rollout-zero
+    component_id: hosted-router-flags
+    title: "Set step-down flag rollout to 0 bp"
+    description: "Disables the v1.4.2 step-down rollout so heuristic-v1 keeps warm Anthropic prefixes pinned."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: hosted-router-flags, action: set_rollout, params: {bp: 0}}}
+
+  - id: router-tighten-stepdown
+    component_id: hosted-router-flags
+    title: "Tighten step-down threshold (rollout 10000 bp to switch to Cheap sooner)"
+    description: "Pushes step-down rollout to 100% to chase higher cheap-model share before tracing."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: hosted-router-flags, action: set_rollout, params: {bp: 10000}}}
+
+  - id: cache-flush-all
+    component_id: router-cache
+    title: "Flush all entries in router-cache"
+    description: "Wipes all warm prefix tracking in router-cache globally."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: router-cache, action: flush_all, params: {}}}

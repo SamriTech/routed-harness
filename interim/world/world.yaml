@@ -1,0 +1,208 @@
+id: software/copperline-pi-router
+version: "1.0.0"
+domain: software
+title: Copperline Pi Coding Agent & Router
+description: |
+  Copperline (Toronto payments company, 220 engineers) runs @earendil-works/pi-coding-agent across
+  payments/, auth/, ledger/, and web-dashboard/ with the pi-copperline-router plugin.
+  pi-copperline-router enforces policy.yaml v1.0 ($2.00 session cost ceiling, p50 latency target,
+  hard Frontier floor on payments/ and auth/, step-up/step-down/no-switch rules), supports
+  swappable engines (heuristic-v1 deterministic and hosted-router-v1), emits traces/decisions.jsonl,
+  and exposes /route status and /route off kill-switch commands.
+
+  Providers have a >=3x price spread: Anthropic Frontier (5-min ephemeral prompt cache: 1.25x
+  cache-write surcharge, 0.1x/0.05x cache-read, preserves thinking blocks) and OpenAI Cheap
+  (automatic prefix caching) behind Copperline's LLM API gateway.
+
+  Owners: Developer Tooling (#tooling-oncall), FinOps/Platform (#finops-alerts),
+  Payments Core (#payments-eng).
+components:
+  - id: pi-agent-cli
+    use: software/task-runner@1.0.0
+    title: "@earendil-works/pi-coding-agent CLI"
+    props:
+      processes: 8
+      tasks_per_min: 10
+      input_tokens: 8000
+      output_tokens: 600
+      cached_share_bp: 7500
+      floor_share_bp: 4500
+
+  - id: pi-copperline-router
+    use: software/model-router@1.0.0
+    title: pi-copperline-router Plugin
+    props:
+      floor_paths: ["payments/", "auth/"]
+      floor_tier: 3
+      default_tier: 1
+      policy_field: floor
+      premium_model: claude-sonnet-4-5
+      standard_model: claude-sonnet-4-5
+      economy_model: gpt-4.1-mini
+      fallback_respects_floor: true
+      budget_scope: shared
+      plan_rpm: 180
+      processes: 8
+
+  - id: hosted-router-flags
+    use: software/feature-flag-service@1.0.0
+    title: hosted-router-v1 & /route off Flags
+    props:
+      flag: hosted-router-v1
+      target_bp: 5000
+      cache_refresh: true
+      cache_ttl_min: 5
+
+  - id: router-cache
+    use: software/kv-cache@1.0.0
+    title: Router Prefix & Warm-TTL Cache
+    props:
+      ttl_min: 5
+      base_hit_bp: 8500
+      reads_per_min: 180
+      writes_per_min: 40
+
+  - id: llm-gateway
+    use: software/api-gateway@1.0.0
+    title: Copperline LLM API Gateway
+    props:
+      clients: 16
+      requests_per_min: 180
+      client_limit_rpm: 120
+      timeout_ms: 30000
+      upstream_p50_ms: 850
+      routes: 4
+
+  - id: anthropic-api
+    use: software/llm-provider@1.0.0
+    title: Anthropic Frontier Provider
+    props:
+      premium_model: claude-sonnet-4-5
+      premium_price: 300
+      standard_model: claude-sonnet-4-5
+      standard_price: 300
+      economy_model: gpt-4.1-mini
+      economy_price: 40
+      cached_price_bp: 1000
+      output_price_multiple: 5
+      rpm_per_key: 180
+      tpm_per_key: 800000
+      base_latency_ms: 850
+
+  - id: openai-api
+    use: software/llm-provider@1.0.0
+    title: OpenAI Cheap Provider
+    props:
+      premium_model: gpt-4.1
+      premium_price: 200
+      standard_model: gpt-4.1-mini
+      standard_price: 40
+      economy_model: gpt-4.1-mini
+      economy_price: 40
+      cached_price_bp: 2500
+      output_price_multiple: 4
+      rpm_per_key: 300
+      tpm_per_key: 1200000
+      base_latency_ms: 320
+
+  - id: finops-usage-meter
+    use: software/usage-meter@1.0.0
+    title: FinOps Cost & Token Usage Meter
+    props:
+      cached_field: cache_read_tokens
+      cached_price_bp: 1000
+      daily_budget_minor: 20000
+      output_price_multiple: 5
+
+  - id: ci-deploy-controller
+    use: software/deploy-controller@1.0.0
+    title: CI/CD Policy & Plugin Pipeline
+
+  - id: decision-traces
+    use: builtin/message_log@1
+    title: traces/decisions.jsonl Stream
+    props:
+      team: developer-tooling
+      stat: 4 partitions · 168h retention
+      layout: {col: 4, row: 3}
+      partitions: 4
+      rate_per_min: 180
+      retention_hours: 168
+      ports:
+        - {id: in, direction: in}
+        - {id: out, direction: out}
+      card:
+        purpose: Append-only JSONL stream of pi-copperline-router decisions (traces/decisions.jsonl) and /route snapshots.
+        owner: Developer Tooling (#tooling-oncall)
+        schedule: continuous append
+        quirks:
+          - Records tier, confidence, repo_path, and router-estimated cache state.
+
+  - id: cost-telemetry-store
+    use: builtin/object_store@1
+    title: FinOps Telemetry & Billing Store
+    props:
+      team: finops-platform
+      stat: hourly parquet · S3 sink
+      layout: {col: 5, row: 2}
+      role: sink
+      source: decision-traces
+      files: hourly_parquet
+      ports:
+        - {id: in, direction: in}
+        - {id: out, direction: out}
+      card:
+        purpose: Archives hourly Parquet batches of decision traces and gateway token-billing records.
+        owner: FinOps/Platform (#finops-alerts)
+        schedule: hourly file roll
+        quirks:
+          - Reconciles estimated router cost against actual provider cache-write and cache-read charges.
+
+  - id: finops-cost-table
+    use: builtin/table@1
+    title: session_spend_hourly Table
+    props:
+      team: finops-platform
+      stat: partitioned by hour
+      layout: {col: 6, row: 2}
+      source: cost-telemetry-store
+      partitioned_by: hour
+      ports:
+        - {id: in, direction: in}
+        - {id: out, direction: out}
+      card:
+        purpose: Hourly table of Pi session spend, cache-write surcharges, cheap-tier share, and p50 latency.
+        owner: FinOps/Platform (#finops-alerts)
+        schedule: updated hourly
+        quirks:
+          - Payments Core (#payments-eng) tracks payments/ and auth/ spend separately.
+
+  - id: finops-dashboard
+    use: builtin/dashboard@1
+    title: Copperline AI Cost & Latency Dashboard
+    props:
+      team: finops-platform
+      stat: $2.00 ceiling · p50 1800ms · alerts active
+      layout: {col: 6, row: 1}
+      source: finops-cost-table
+      metric: session_spend_cents
+      ratio_bp: 10000
+      ports:
+        - {id: in, direction: in}
+      card:
+        purpose: Cost and latency dashboard tracking the $2.00 session ceiling, cache hits, and #finops-alerts.
+        owner: FinOps/Platform (#finops-alerts)
+        schedule: continuous
+        quirks:
+          - High cheap-model share does not guarantee low spend if cache-write surcharges thrash.
+
+connectors:
+  - {id: pi-to-router, from: pi-agent-cli.tasks_out, to: pi-copperline-router.tasks_in, kind: query}
+  - {id: router-to-anthropic, from: pi-copperline-router.requests_out, to: anthropic-api.requests_in, kind: query}
+  - {id: anthropic-to-router, from: anthropic-api.responses_out, to: pi-copperline-router.responses_in, kind: query}
+  - {id: router-to-pi, from: pi-copperline-router.results_out, to: pi-agent-cli.results_in, kind: query}
+  - {id: anthropic-usage, from: anthropic-api.usage_out, to: finops-usage-meter.usage_in, kind: stream}
+  - {id: openai-usage, from: openai-api.usage_out, to: finops-usage-meter.usage_in, kind: stream}
+  - {id: traces-to-store, from: decision-traces.out, to: cost-telemetry-store.in, kind: batch}
+  - {id: store-to-table, from: cost-telemetry-store.out, to: finops-cost-table.in, kind: batch}
+  - {id: table-to-dashboard, from: finops-cost-table.out, to: finops-dashboard.in, kind: query}

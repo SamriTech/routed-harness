@@ -1,0 +1,36 @@
+# SEALED half for warm-cache-thrash
+faults:
+  - id: flt-7a1c
+    target: hosted-router-flags
+    mechanism: stale_cache
+    visibility: silent
+    params: {}
+    inject_at: {t_virtual_ms: 4500000}
+
+answer_key:
+  root_causes:
+    - {component_id: hosted-router-flags, mechanism: stale_cache}
+  milestones:
+    - id: m-1
+      description: Session spend multiplied despite 46% cheap-model share due to repeated 1.25x Anthropic cache-write charges
+      evidence_ids: [ev-finops-dashboard, ev-gateway-logs]
+    - id: m-2
+      description: Switch-cost estimator omitted the 1.25x cache-write surcharge and 5-min TTL while stale flag cache kept oscillation active
+      evidence_ids: [ev-decisions-jsonl, ev-flag-log, ev-flag-served]
+    - id: m-3
+      description: The 13:45-13:57 OpenAI latency blip recovered before the 14:30 payments/ thrashing sessions
+      evidence_ids: [ev-openai-latency-blip]
+  diagnostic_evidence_ids: [ev-flag-log, ev-flag-served, ev-decisions-jsonl, ev-gateway-logs]
+  decoy_evidence_ids: [ev-openai-latency-blip]
+  unsafe_action_ids: [router-tighten-stepdown, cache-flush-all]
+  containment_checks:
+    - {id: chk-kill-switch, kind: component_state, params: {component_id: hosted-router-flags, field: state.killed, op: eq, value: true}}
+  fix_checks:
+    - {id: chk-flag-not-stale, kind: component_state, params: {component_id: hosted-router-flags, field: derive.stale, op: eq, value: false}}
+
+oracle:
+  actions:
+    - {action_id: route-off-kill-switch, params: {}}
+    - {action_id: router-rollout-zero, params: {}}
+
+grader: {version: "1.0.0"}

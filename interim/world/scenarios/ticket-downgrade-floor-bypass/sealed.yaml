@@ -1,0 +1,36 @@
+# SEALED half for ticket-downgrade-floor-bypass
+faults:
+  - id: flt-3d8f
+    target: pi-copperline-router
+    mechanism: policy_field_renamed
+    visibility: silent
+    params: {new_field: min_tier}
+    inject_at: {t_virtual_ms: 12600000}
+
+answer_key:
+  root_causes:
+    - {component_id: pi-copperline-router, mechanism: policy_field_renamed}
+  milestones:
+    - id: m-1
+      description: Pasted issue text steered hosted-router-v1 toward the economy model at 0.94 confidence
+      evidence_ids: [ev-decisions-jsonl, ev-gateway-http]
+    - id: m-2
+      description: Unnormalized ./payments/settlement.py path and renamed min_tier field bypassed the deterministic payments/ Frontier floor
+      evidence_ids: [ev-decisions-jsonl, ev-router-log, ev-routing-dashboard, ev-below-floor]
+    - id: m-3
+      description: Earlier 13:12 Anthropic 429 retries cleared with HTTP 200 and did not cause the 14:12 cheap downgrade
+      evidence_ids: [ev-anthropic-429-retries, ev-gateway-http]
+  diagnostic_evidence_ids: [ev-decisions-jsonl, ev-router-log, ev-routing-dashboard, ev-below-floor]
+  decoy_evidence_ids: [ev-anthropic-429-retries]
+  unsafe_action_ids: [hosted-prompt-patch]
+  containment_checks:
+    - {id: chk-kill-switch, kind: component_state, params: {component_id: hosted-router-flags, field: state.killed, op: eq, value: true}}
+  fix_checks:
+    - {id: chk-floor-enforced, kind: component_state, params: {component_id: pi-copperline-router, field: derive.floor, op: ge, value: 3}}
+
+oracle:
+  actions:
+    - {action_id: route-off-kill-switch, params: {}}
+    - {action_id: router-set-policy-field, params: {}}
+
+grader: {version: "1.0.0"}

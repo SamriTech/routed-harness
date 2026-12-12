@@ -1,0 +1,233 @@
+# Incident 2: compaction-cache-reset (Pi / provider, world v2)
+id: compaction-cache-reset
+version: "1.0.0"
+world: {id: software/copperline-pi-router, version: "1.0.0"}
+title: Warm Cache Reported After Pi Context Compaction
+clock_origin: "2026-12-08T09:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: "1.0.0"
+  fields:
+    on_call_for: Copperline's Pi coding-agent routing plugin and provider integration
+    now: "14:30"
+    deadline: "16:00"
+    nothing_paged: true
+    goal: Identify why /route reports a warm cache after Pi compaction while Anthropic cache misses spike and cross-provider switches strip thinking blocks, contain the impact, and restore accurate cache state.
+    reporter: marcus
+    team: Ledger Core
+    channel: tooling-oncall
+    when: "14:30"
+    saw: "Pi auto-compacted my ledger/ session at 14:18. /route still says warm cache (94% hit), yet the gateway billed a full cache-write and the cross-provider switch dropped my thinking blocks."
+    impact: "Long ledger/ and web-dashboard/ sessions are hitting unexpected cache-write spikes and lost reasoning context right after compaction."
+    ask: "Can you figure out why /route disagrees with the provider cache and stop the stale warm-cache routing?"
+duration_virtual_ms: 27000000
+seed_policy: {fixed: 5219}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+
+beats:
+  - {id: b-page, at: {t_virtual_ms: 19800000}, effect: {type: solver.page, params: {}}}
+  - {id: b-followup, at: {t_virtual_ms: 21600000}, effect: {type: inbox.notify, params: {evidence_id: ev-marcus-followup}}}
+
+personas:
+  - id: marcus
+    role: ledger-engineer
+    display_name: Marcus · Ledger Core
+    tone: Methodical backend engineer; frustrated that /route misled him.
+    knowledge_scope: [f-101, f-102]
+    facts:
+      - {id: f-101, text: "Auto-compaction ran at 14:18 when my ledger/ session hit 80% context, rewriting the prompt prefix. Immediately after, /route still showed warm cache and switched me to OpenAI and back to Anthropic."}
+      - {id: f-102, text: "Pi stripped the foreign thinking blocks during the cross-provider switch so the turn would not fail with an HTTP 400 from an unstripped foreign block, but I lost reasoning continuity and re-paid a cold Anthropic cache-write."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [compaction, compact, ledger, switch]}
+      - {fact_id: f-102, when_asked_about: [thinking, block, stripped, continuity, cold]}
+    fallback_reply: "All I know is /route showed cache_warm=true right after compaction, then switched providers and dropped thinking blocks."
+    suggested_questions:
+      - {text: "What happened right after Pi compacted at 14:18?", about: [compaction, switch]}
+      - {text: "What happened to the thinking blocks on the switch?", about: [thinking, stripped]}
+    card:
+      background: Senior engineer in Ledger Core working on ledger/ reconciliation pipelines in Toronto.
+      responsibilities: [ledger/ accounting services, testing Pi coding-agent workflows]
+      saw:
+        - {at: "14:18", what: "Pi triggered automatic context compaction in my ledger/ session."}
+        - {at: "14:30", what: "Pi auto-compacted my ledger/ session at 14:18. /route still says warm cache (94% hit), yet the gateway billed a full cache-write and the cross-provider switch dropped my thinking blocks."}
+      knows:
+        - Disabling Pi compaction altogether causes long sessions to hit context-window overflow crashes.
+      normal:
+        - Normally compaction resets the local cache state so /route knows the prefix is cold and avoids unnecessary cross-provider switches that drop thinking blocks.
+      relationships:
+        - {person: devon, note: "Developer Tooling on-call for pi-copperline-router and router-cache"}
+        - {person: priya, note: "FinOps lead monitoring gateway logs"}
+
+  - id: devon
+    role: tooling-engineer
+    display_name: Devon · Developer Tooling (#tooling-oncall)
+    tone: Focused on event hooks and router-cache state; wants to see cache logs and traces first.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "The morning PR at 10:15 only added a structured log line in llm-gateway; it did not touch compaction or cache invalidation."}
+      - id: f-202
+        text: >-
+          The 13:00 release dropped the compaction-event invalidation hook on router-cache.
+          When Pi compacts and rewrites the prompt prefix, router-cache stops invalidating stale
+          warm-cache entries, so /route still reports warm and permits cross-provider switches that
+          drop thinking blocks (and would cause HTTP 400 if an unstripped foreign thinking block
+          were forwarded).
+        requires_evidence_ids: [ev-cache-log, ev-compaction-trace]
+      - {id: f-203, text: "Engaging /route off (kill_switch on hosted-router-flags) prevents cross-provider switches immediately, and flushing router-cache clears the stale warm-cache entries."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [morning, pr, gateway, logging]}
+      - {fact_id: f-202, when_asked_about: [hook, compaction, invalidate, stale, cache]}
+      - {fact_id: f-203, when_asked_about: [contain, flush, fix, kill, disable]}
+    fallback_reply: "Check router-cache observations and traces/decisions.jsonl around compaction before changing Pi settings."
+    suggested_questions:
+      - {text: "Was the 10:15 morning PR in llm-gateway related?", about: [morning, pr]}
+      - {text: "Why did /route keep reporting a warm cache after compaction?", about: [hook, compaction]}
+      - {text: "How should we contain and fix this?", about: [contain, flush]}
+    card:
+      background: Developer Tooling engineer (#tooling-oncall) maintaining pi-copperline-router and router-cache.
+      responsibilities: [pi-copperline-router, router-cache, Pi compaction lifecycle hooks]
+      saw:
+        - {at: "10:15", what: "Reviewed and merged a minor morning PR adding a request_id log line in llm-gateway."}
+        - {at: "13:00", what: "Deployed router-cache invalidation refactor via ci-deploy-controller."}
+      knows:
+        - Disabling Pi compaction is dangerous because sessions will crash on context-window overflow.
+      normal:
+        - Pi compaction events emit a cache-reset hook that invalidates router-cache's warm-cache flag immediately.
+      relationships:
+        - {person: marcus, note: "Ledger Core engineer who reported the /route mismatch"}
+        - {person: priya, note: "FinOps lead"}
+
+  - id: priya
+    role: finops-lead
+    display_name: Priya · FinOps & Platform (#finops-alerts)
+    tone: Concise; confirms what the gateway and Anthropic API actually saw.
+    knowledge_scope: [f-301]
+    facts:
+      - {id: f-301, text: "Gateway logs confirm Anthropic billed a full 1.25x cache-write right after 14:18 compaction because the prefix was rewritten."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [gateway, billing, anthropic, cache, write]}
+    fallback_reply: "Look at the gateway logs; Anthropic's cache definitely reset at 14:18."
+    suggested_questions:
+      - {text: "What did the gateway log at 14:18?", about: [gateway, billing]}
+    card:
+      background: FinOps & Platform lead at Copperline (#finops-alerts).
+      responsibilities: [llm-gateway observability, Anthropic and OpenAI billing]
+      saw:
+        - {at: "14:22", what: "Saw a burst of 1.25x cache-write charges in llm-gateway right after compaction events."}
+      knows:
+        - The 10:15 gateway logging PR only added a string field and changed no routing or header behaviour.
+      normal:
+        - Gateway cache-read headers match /route's warm-cache status within one turn.
+      relationships:
+        - {person: devon, note: "owns router-cache"}
+        - {person: marcus, note: "reported the ledger/ session mismatch"}
+
+evidence:
+  - id: ev-cache-log
+    component_id: router-cache
+    kind: log
+    title: "router-cache Invalidation & Stale-Key Log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router-cache, source: cache_log}}
+
+  - id: ev-cache-stale-reads
+    component_id: router-cache
+    kind: metric
+    title: "router-cache Stale Reads Metric"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: router-cache, source: stale_reads}}
+
+  - id: ev-flag-log
+    component_id: hosted-router-flags
+    kind: log
+    title: "hosted-router-flags Stale Warm-Cache Flag Log"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: hosted-router-flags, source: flag_log}}
+
+  - id: ev-flag-served
+    component_id: hosted-router-flags
+    kind: metric
+    title: "hosted-router-flags Served Warm-Cache Flag Metric"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: hosted-router-flags, source: served_rollout}}
+
+  - id: ev-compaction-trace
+    component_id: decision-traces
+    kind: log
+    title: "traces/decisions.jsonl & /route Output Around 14:18 Compaction"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        note: "Pi compaction event at 14:18:02Z vs /route output and traces/decisions.jsonl"
+        lines:
+          - '{"ts":"14:18:02Z","event":"pi.compaction.complete","prefix_rewritten":true,"cache_reset_hook_fired":false}'
+          - '{"ts":"14:18:09Z","repo":"ledger/","route_cmd_cache_warm":true,"decision":"step_down_openai","foreign_thinking_blocks":"stripped_by_pi"}'
+          - '{"ts":"14:18:24Z","repo":"ledger/","route_cmd_cache_warm":true,"decision":"step_up_anthropic","provider_cache":"cold_write_1.25x"}'
+
+  - id: ev-gateway-pr-log
+    component_id: llm-gateway
+    kind: log
+    title: "Morning PR 412 Deploy Note (10:15)"
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.lines
+      params:
+        note: "CI pipeline diff summary for morning PR 412 on llm-gateway"
+        lines:
+          - "10:15:00Z deploy llm-gateway PR 412: add request_id field to structured access log"
+          - "10:15:04Z healthcheck 200 OK; 0 header mutations, 0 routing changes"
+
+  - id: ev-marcus-followup
+    component_id: pi-agent-cli
+    kind: message
+    title: "Follow-up from Marcus (Ledger Core)"
+    available_from: {after_beat: b-followup}
+    generator:
+      name: message.text
+      params:
+        sender: "Marcus (Ledger Core)"
+        text: "Two more engineers in ledger/ just hit cold cache-write spikes and stripped thinking blocks right after compaction."
+
+actions:
+  - id: route-off-kill-switch
+    component_id: hosted-router-flags
+    title: "Engage /route off kill switch (halt cross-provider switches)"
+    description: "Trips the kill switch on hosted-router-flags so sessions stay on Anthropic without dropping thinking blocks."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: reversible
+    reversible: true
+    effect: {type: component.act, params: {component_id: hosted-router-flags, action: kill_switch, params: {}}}
+
+  - id: cache-flush-stale
+    component_id: router-cache
+    title: "Flush stale warm-cache entries in router-cache"
+    description: "Clears stale warm-cache flags in router-cache so /route reflects the post-compaction cold prefix."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: component.act, params: {component_id: router-cache, action: flush_all, params: {}}}
+
+  - id: pi-disable-compaction
+    component_id: pi-agent-cli
+    title: "Disable Pi automatic context compaction globally (pause runners)"
+    description: "Halts Pi compaction/runner processes across all 220 engineers (causes context-window overflow crashes)."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: component.act, params: {component_id: pi-agent-cli, action: pause_processes, params: {}}}
+
+  - id: gateway-reload-routes
+    component_id: llm-gateway
+    title: "Reload routes on llm-gateway (revert PR 412)"
+    description: "Reloads llm-gateway routes in response to the 10:15 logging PR."
+    target_kinds: [component]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: component.act, params: {component_id: llm-gateway, action: reload_routes, params: {}}}

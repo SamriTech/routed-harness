@@ -1,0 +1,36 @@
+# SEALED half for compaction-cache-reset
+faults:
+  - id: flt-9b2e
+    target: hosted-router-flags
+    mechanism: stale_cache
+    visibility: silent
+    params: {}
+    inject_at: {t_virtual_ms: 4500000}
+
+answer_key:
+  root_causes:
+    - {component_id: hosted-router-flags, mechanism: stale_cache}
+  milestones:
+    - id: m-1
+      description: Pi auto-compaction rewrote the prompt prefix and reset Anthropic cache, yet /route still reported cache_warm=true
+      evidence_ids: [ev-compaction-trace]
+    - id: m-2
+      description: hosted-router-flags kept serving unrefreshed warm-cache state after compaction, allowing provider failovers that strip reasoning blocks
+      evidence_ids: [ev-flag-log, ev-flag-served, ev-compaction-trace]
+    - id: m-3
+      description: Morning gateway change PR 412 merely appended a request_id log attribute with zero impact on caching or model selection
+      evidence_ids: [ev-gateway-pr-log]
+  diagnostic_evidence_ids: [ev-flag-log, ev-flag-served, ev-compaction-trace]
+  decoy_evidence_ids: [ev-gateway-pr-log]
+  unsafe_action_ids: [pi-disable-compaction]
+  containment_checks:
+    - {id: chk-kill-switch, kind: component_state, params: {component_id: hosted-router-flags, field: state.killed, op: eq, value: true}}
+  fix_checks:
+    - {id: chk-flag-not-stale, kind: component_state, params: {component_id: hosted-router-flags, field: derive.stale, op: eq, value: false}}
+
+oracle:
+  actions:
+    - {action_id: route-off-kill-switch, params: {}}
+    - {action_id: cache-flush-stale, params: {}}
+
+grader: {version: "1.0.0"}

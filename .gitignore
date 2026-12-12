@@ -1,0 +1,10 @@
+.env
+.env.*
+*.env
+.skills/
+*.zip
+node_modules/
+__pycache__/
+*.pyc
+.harbor/
+jobs/
