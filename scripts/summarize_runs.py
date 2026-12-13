@@ -134,8 +134,6 @@ for cfg in ["A", "B", "Best"]:
     }
 
 if combined_traces:
-    (traces_dir / "best_decisions.jsonl").write_text("
-".join(json.dumps(r) for r in combined_traces) + "
-", encoding="utf-8")
+    (traces_dir / "best_decisions.jsonl").write_text("\n".join(json.dumps(r) for r in combined_traces) + "\n", encoding="utf-8")
 
 print(json.dumps(summary, indent=2))
