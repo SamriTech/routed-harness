@@ -106,12 +106,15 @@ export function evaluatePolicy(params: {
     }
   }
 
-  // 4. Explicit step-down rule
+  // 4. Explicit step-down rule (never overrides an active step-up rule)
   if (
     tier === "strong" &&
     floor !== "strong" &&
+    !ruleFired.startsWith("step_up_") &&
     !signals.lastTestFailed &&
     !signals.lastToolFailed &&
+    signals.maxEditsSameFile < policy.stepUpRules.repeatedFileEditThreshold &&
+    signals.stalledTurns < policy.stepUpRules.stalledTurnsThreshold &&
     signals.consecutiveCleanTurns >= policy.stepDownRules.consecutiveCleanTurnsRequired
   ) {
     tier = "cheap";

@@ -56,7 +56,8 @@ export function priceSwitch(params: {
 
   const lastAt = lastCallAtByProvider[currentSpec.provider];
   const secSince = lastAt ? (now - lastAt) / 1000 : null;
-  const cacheWarm = !compactedSinceLastCall && secSince !== null && secSince < currentSpec.cacheTtlSeconds;
+  const MIN_CACHEABLE_PREFIX_TOKENS = 1024;
+  const cacheWarm = !compactedSinceLastCall && prefixTokens >= MIN_CACHEABLE_PREFIX_TOKENS && secSince !== null && secSince < currentSpec.cacheTtlSeconds;
 
   const stayNextCallUsd = computeReferenceCostUsd(currentSpec, {
     input: cacheWarm ? EXPECTED_NEW_INPUT_PER_CALL : prefixTokens,
@@ -81,16 +82,17 @@ export function priceSwitch(params: {
       });
 
   const H = policy.noSwitchRules.breakEvenHorizonTurns;
+  const cachedPrefixForSubsequent = Math.max(0, prefixTokens - EXPECTED_NEW_INPUT_PER_CALL);
   const staySubsequentUsd = computeReferenceCostUsd(currentSpec, {
     input: EXPECTED_NEW_INPUT_PER_CALL,
     output: EXPECTED_OUTPUT_PER_CALL,
-    cacheRead: prefixTokens,
+    cacheRead: cachedPrefixForSubsequent,
     cacheWrite: 0,
   });
   const switchSubsequentUsd = computeReferenceCostUsd(candidateSpec, {
     input: EXPECTED_NEW_INPUT_PER_CALL,
     output: EXPECTED_OUTPUT_PER_CALL,
-    cacheRead: candWarm ? prefixTokens : prefixTokens,
+    cacheRead: cachedPrefixForSubsequent,
     cacheWrite: 0,
   });
 

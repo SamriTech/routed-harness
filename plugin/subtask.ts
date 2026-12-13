@@ -51,10 +51,10 @@ export async function runIsolatedSubtask(params: {
     const child = spawn("pi", args, { cwd, env: process.env, shell: process.platform === "win32" });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (d) => (stdout += d.toString()));
-    child.stderr.on("data", (d) => (stderr += d.toString()));
+    child.stdout.on("data", (d: Buffer) => (stdout += d.toString()));
+    child.stderr.on("data", (d: Buffer) => (stderr += d.toString()));
 
-    child.on("close", (code) => {
+    child.on("close", (code: number | null) => {
       const latencyMs = Date.now() - start;
       let finalText = "";
       const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, latencyMs };

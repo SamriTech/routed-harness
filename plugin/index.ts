@@ -86,6 +86,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
   const taskId = process.env.COPPERLINE_TASK_ID || path.basename(process.cwd());
 
   const fileEditCounts = new Map<string, number>();
+  const pendingTestToolCalls = new Set<string>();
   const touchedPaths = new Set<string>();
   const lastCallAtByProvider: Record<string, number> = {};
   const records: DecisionTraceRecord[] = [];
@@ -311,21 +312,35 @@ export default function copperlineRouter(pi: ExtensionAPI) {
         let fallbackUsed: string | undefined;
         let finalAttempt = await runAttempt(chosenSpec, currentEffort);
 
-        // Guardrails for 413 / 429 / 503 free-tier errors: short backoff or provider failover
+        // Guardrails for 413 / 429 / 503 free-tier errors: respect hard sensitive-path floors!
         if (finalAttempt.errMsg) {
           const errStr = finalAttempt.errMsg.errorMessage ?? "";
           if (/(429|503|413|rate|overload|quota)/i.test(errStr)) {
             const altTier: Tier = currentTier === "cheap" ? "strong" : "cheap";
-            const altSpec = policy.allowedModels[altTier];
-            console.error(`[route] guardrail triggered on ${chosenModelStr} (${errStr.slice(0, 80)}), retrying on ${altSpec.provider}/${altSpec.id}`);
-            await sleep(1500);
-            getApiKeyForProvider(altSpec.provider, true);
-            const retry = await runAttempt(altSpec, currentEffort);
-            if (retry.doneMsg) {
-              chosenSpec = altSpec;
-              currentTier = altTier;
-              fallbackUsed = `guardrail_failover_to_${altSpec.provider}/${altSpec.id}`;
-              finalAttempt = retry;
+            if (decision.floorApplied === "strong" && altTier === "cheap") {
+              // Never downgrade below a hard sensitive-path floor: rotate key on strong tier or fail closed
+              console.error(`[route] guardrail on ${chosenModelStr} blocked downgrade (floor=strong); rotating key on strong tier`);
+              await sleep(1500);
+              getApiKeyForProvider(chosenSpec.provider, true);
+              const retrySame = await runAttempt(chosenSpec, currentEffort);
+              if (retrySame.doneMsg) {
+                fallbackUsed = `guardrail_key_rotation_floor_preserved:${chosenSpec.provider}/${chosenSpec.id}`;
+                finalAttempt = retrySame;
+              }
+            } else {
+              const altSpec = policy.allowedModels[altTier];
+              console.error(`[route] guardrail triggered on ${chosenModelStr} (${errStr.slice(0, 80)}), retrying on ${altSpec.provider}/${altSpec.id}`);
+              await sleep(1500);
+              getApiKeyForProvider(altSpec.provider, true);
+              const retry = await runAttempt(altSpec, currentEffort);
+              if (retry.doneMsg) {
+                traceRecord.switchedFrom = chosenModelStr;
+                turnsSinceLastSwitch = 0;
+                chosenSpec = altSpec;
+                currentTier = altTier;
+                fallbackUsed = `guardrail_failover_to_${altSpec.provider}/${altSpec.id}`;
+                finalAttempt = retry;
+              }
             }
           }
         }
@@ -417,6 +432,7 @@ export default function copperlineRouter(pi: ExtensionAPI) {
 
   pi.on("tool_call", async (ev) => {
     for (const p of extractPathsFromInput(ev.input)) touchedPaths.add(p);
+    if (isTestCommand(ev.toolName, ev.input)) pendingTestToolCalls.add(ev.toolCallId);
     if (ev.toolName === "edit" || ev.toolName === "write") {
       editsSinceLastTurn++;
       const target = typeof ev.input?.path === "string" ? normalizeRepoPath(ev.input.path) : "unknown";
@@ -427,8 +443,10 @@ export default function copperlineRouter(pi: ExtensionAPI) {
   pi.on("tool_execution_end", async (ev) => {
     const failed = Boolean(ev.isError);
     lastToolFailed = failed;
-    if (isTestCommand(ev.toolName, ev.args)) {
+    if (pendingTestToolCalls.delete(ev.toolCallId)) {
       lastTestFailed = failed;
+    } else if (!failed) {
+      lastTestFailed = false;
     }
   });
 

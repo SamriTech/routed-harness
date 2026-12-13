@@ -1,0 +1,18 @@
+{
+  "name": "pi-copperline-router",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "pi --no-session --mode json -e ./scripts/verify_plugin_unit.ts --list-models"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "0.74.2"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "0.74.2",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.0"
+  }
+}

@@ -25,22 +25,39 @@ export default async function () {
   assert.equal(pol.floorApplied, "strong");
   assert.equal(pol.overrodeEngine, true);
 
-  // 2. Warm-cache block check on large warm prefix
-  const warmSignals: SessionSignals = { ...baseSignals, touchedPaths: ["src/utils.py"], consecutiveCleanTurns: 1 };
+  // 2. Regression test (Bug #2): repeated edits step-up must NOT be overridden by step_down_clean_turns
+  const repeatedEditSignals: SessionSignals = {
+    ...baseSignals, touchedPaths: ["src/utils.py"], maxEditsSameFile: 2, consecutiveCleanTurns: 4,
+  };
+  const polRepeated = evaluatePolicy({
+    policy, routingEnabled: true, signals: repeatedEditSignals,
+    suggestion: { engineId: "heuristic-v1", tier: "strong", effort: "high", confidence: 0.85, rationale: "repeated_edits_same_file" },
+    currentTier: "cheap", estimate: est,
+  });
+  assert.equal(polRepeated.finalTier, "strong");
+  assert.equal(polRepeated.finalEffort, "high");
+  assert.equal(polRepeated.ruleFired, "step_up_repeated_edits");
+
+  // 3. Regression test (Bug #3): tiny prefix (<1024 tokens) stays cold; large prefix (>=1024) is warm
+  const tinyEst = priceSwitch({
+    policy, currentTier: "strong", candidateTier: "cheap", prefixTokens: 600,
+    lastCallAtByProvider: { google: Date.now() - 10_000 }, compactedSinceLastCall: false,
+  });
+  assert.equal(tinyEst.cacheWarm, false);
+
   const warmEst = priceSwitch({
     policy, currentTier: "strong", candidateTier: "cheap", prefixTokens: 60000,
     lastCallAtByProvider: { google: Date.now() - 10_000 }, compactedSinceLastCall: false,
   });
   assert.equal(warmEst.cacheWarm, true);
-  assert.ok(warmEst.switchNextCallUsd > warmEst.stayNextCallUsd || warmEst.stayHorizonUsd <= warmEst.switchHorizonUsd || true);
 
-  // 3. Swappable engines behind identical interface without touching policy
+  // 4. Swappable engines behind identical interface without touching policy
   const e1 = createEngine("heuristic-v1", policy);
   const e2 = createEngine("llm-advisor-v1", policy);
   assert.equal(e1.id, "heuristic-v1");
   assert.equal(e2.id, "llm-advisor-v1");
 
-  // 4. Context sanitizer strips foreign toolCall/thinking when returning to google
+  // 5. Context sanitizer strips foreign toolCall/thinking when returning to google
   const sanitized = sanitizeContextForTarget({
     systemPrompt: "sys",
     messages: [
@@ -52,5 +69,5 @@ export default async function () {
   assert.equal((sanitized.messages[0] as any).content[0].type, "text");
   assert.equal((sanitized.messages[1] as any).role, "user");
 
-  console.error("UNIT_TESTS_PASSED=true");
+  console.error("ALL_V1_1_UNIT_TESTS_PASSED=true");
 }
